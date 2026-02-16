@@ -1,21 +1,21 @@
-# AuroraMint
+# ZenithLedger
 
-AuroraMint is a decentralized NFT marketplace on Stacks built for creators, collectors, and teams who want flexible minting, transparent trading, and Bitcoin-secured settlement.
+ZenithLedger is a next-generation decentralized NFT marketplace on Stacks, designed for creators, collectors, and teams seeking flexible minting, transparent trading, and Bitcoin-secured settlement at the peak of innovation.
 
-## What AuroraMint Delivers
+## What ZenithLedger Delivers
 
-- **Creator-first minting** with SIP-009 NFTs, metadata control, and royalties.
-- **Multi-mode trading** including fixed-price listings, offers, and auctions.
-- **Bundle sales** for drops, collections, and multi-asset deals.
-- **Escrow-backed settlement** to keep buyers and sellers protected.
-- **Clear auditability** through Clarity smart contracts and on-chain history.
+- **Creator-first minting** with SIP-009 NFTs, metadata control, and royalties
+- **Multi-mode trading** including fixed-price listings, offers, and auctions
+- **Bundle sales** for drops, collections, and multi-asset deals
+- **Escrow-backed settlement** to keep buyers and sellers protected
+- **Clear auditability** through Clarity smart contracts and on-chain history
 
 ## Repo Layout
 
-- `contracts/`: Clarity smart contracts for NFTs, marketplace, and treasury.
-- `frontend/`: Next.js frontend experience.
-- `tests/`: Clarinet and Vitest coverage for contracts.
-- `deployments/`: Example deployment plans for mainnet and devnet.
+- `contracts/`: Clarity smart contracts for NFTs, marketplace, and treasury
+- `frontend/`: Next.js frontend experience
+- `tests/`: Clarinet and Vitest coverage for contracts
+- `deployments/`: Example deployment plans for mainnet and devnet
 
 ## Getting Started
 
@@ -27,8 +27,8 @@ AuroraMint is a decentralized NFT marketplace on Stacks built for creators, coll
 ### Install
 
 ```bash
-git clone https://github.com/floxxih/green-ledger-sys.git
-cd green-ledger-sys
+git clone https://github.com/doej/zenith-ledger.git
+cd zenith-ledger
 npm install
 cd frontend && npm install
 ```
@@ -50,26 +50,19 @@ npm run dev
 
 ## Configuration
 
-- Frontend configuration and contract addresses live in `frontend/src/lib/constants.ts`.
-- Example environment variables are in `frontend/.env.example`.
+- Frontend configuration and contract addresses live in `frontend/src/lib/constants.ts`
+- Example environment variables are in `frontend/.env.example`
 
 ## Testing
 
-AuroraMint includes comprehensive test coverage for all smart contract functionality using Clarinet SDK and Vitest.
+ZenithLedger includes comprehensive test coverage for all smart contract functionality using Clarinet SDK and Vitest.
 
 ### Running Tests
 
 ```bash
-# Run all tests
 npm test
-
-# Run specific test suite
 npm test marketplace-auctions
-
-# Run tests in watch mode
 npm test -- --watch
-
-# Run tests with coverage
 npm test -- --coverage
 ```
 
@@ -110,60 +103,6 @@ npm test -- --coverage
 - Bundle size constraints
 - Royalty enforcement on secondary sales
 - Combined fee and royalty calculations
-
-### Test Helpers
-
-Common utilities are available in `tests/helpers/test-utils.ts`:
-
-```typescript
-import {
-  ONE_STX,
-  calculateMarketplaceFee,
-  calculateRoyalty,
-  mockIpfsUri,
-  hoursToBlocks,
-} from './helpers/test-utils';
-
-// Convert 5 STX to microSTX
-const price = 5 * ONE_STX;
-
-// Calculate fees
-const fee = calculateMarketplaceFee(price);
-const royalty = calculateRoyalty(price, 1000); // 10% royalty
-
-// Generate mock data
-const uri = mockIpfsUri(1); // ipfs://Qm1
-const duration = hoursToBlocks(24); // ~144 blocks
-```
-
-### Writing Tests
-
-Example test using helpers:
-
-```typescript
-import { describe, it, expect } from "vitest";
-import { Cl } from "@hirosystems/clarinet-sdk";
-import { ONE_STX, ERR_INVALID_PRICE } from "./helpers/test-utils";
-import { StacksmintMarketplace } from "./wrappers/marketplace";
-
-describe("My Test", () => {
-  it("should reject invalid price", () => {
-    const result = simnet.mineBlock([
-      StacksmintMarketplace.listNft(1, 100, seller) // Below minimum
-    ]);
-    expect(result[0].result).toBeErr(ERR_INVALID_PRICE);
-  });
-});
-```
-
-### Continuous Integration
-
-Tests run automatically on:
-- Pull requests
-- Commits to main branch
-- Pre-deployment verification
-
-See `.github/workflows/contracts.yaml` for CI configuration.
 
 ## Contributing
 
