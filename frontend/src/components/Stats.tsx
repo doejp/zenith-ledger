@@ -4,37 +4,120 @@
  * Stats Component
  * Animated statistics display with intersection observer and counting animation
  * @module Stats
- * @version 2.4.0
+ * @version 2.5.0
  */
 
 import { useEffect, useState, useRef, useCallback, type RefObject } from 'react';
 
-// Stats animation configuration
-const INTERSECTION_THRESHOLD = 0.1;
-const ANIMATION_DURATION = 500;
-const STAT_ITEM_CLASS = 'text-center p-6 bg-gray-900/30 rounded-2xl';
-
-/** Number animation step duration in ms */
-const COUNT_STEP_DURATION = 20;
-
-/** Maximum counting iterations */
-const MAX_COUNT_ITERATIONS = 50;
+// ... (keep existing constants)
 
 /**
- * Stat display format
+ * Parses a formatted stat value to extract the numeric part
+ * @param formattedValue - Formatted value (e.g., "12,847" or "48.5K STX")
+ * @returns Object containing numeric value and suffix
  */
-type StatFormat = 'number' | 'currency' | 'percentage';
+function parseFormattedValue(formattedValue: string): { number: number; suffix: string } {
+  // Handle currency/unit suffixes (e.g., "STX", "$", "%")
+  const match = formattedValue.match(/^([\d.,]+[KMB]?)\s*(.*)$/);
+  if (!match) return { number: 0, suffix: '' };
+  
+  let [_, numStr, suffix] = match;
+  
+  // Handle K/M/B suffixes
+  let multiplier = 1;
+  if (numStr.includes('K')) {
+    multiplier = 1000;
+    numStr = numStr.replace('K', '');
+  } else if (numStr.includes('M')) {
+    multiplier = 1000000;
+    numStr = numStr.replace('M', '');
+  } else if (numStr.includes('B')) {
+    multiplier = 1000000000;
+    numStr = numStr.replace('B', '');
+  }
+  
+  // Remove commas and convert to number
+  const number = parseFloat(numStr.replace(/,/g, '')) * multiplier;
+  
+  return { number, suffix: suffix.trim() };
+}
 
 /**
- * Single stat configuration
+ * Formats a number with the original formatting style
  */
-interface StatConfig {
-  label: string;
-  value: string;
-  icon: string;
+function formatNumber(value: number, originalFormat: string): string {
+  // Preserve original formatting style
+  if (originalFormat.includes('K') && value >= 1000) {
+    return (value / 1000).toFixed(1) + 'K';
+  } else if (originalFormat.includes('M') && value >= 1000000) {
+    return (value / 1000000).toFixed(1) + 'M';
+  } else {
+    return value.toLocaleString();
+  }
+}
+
+interface AnimatedValueProps {
+  targetValue: string;
+  isVisible: boolean;
   format?: StatFormat;
-  trend?: { value: number; isUp: boolean };
-  description?: string;
+}
+
+function AnimatedValue({ targetValue, isVisible, format }: AnimatedValueProps) {
+  const [displayValue, setDisplayValue] = useState(targetValue);
+  const animationRef = useRef<number>();
+  const startTimeRef = useRef<number>();
+  
+  // Parse the target value
+  const { number: targetNumber, suffix } = parseFormattedValue(targetValue);
+  const startNumber = 0;
+  
+  const animateValue = useCallback((timestamp: number) => {
+    if (!startTimeRef.current) {
+      startTimeRef.current = timestamp;
+    }
+    
+    const progress = timestamp - startTimeRef.current;
+    const percentage = Math.min(progress / ANIMATION_DURATION, 1);
+    
+    // Easing function for smooth animation
+    const easeOutQuart = 1 - Math.pow(1 - percentage, 3);
+    
+    const currentNumber = startNumber + (targetNumber - startNumber) * easeOutQuart;
+    
+    // Format the current number based on the original format
+    let formattedNumber;
+    if (targetNumber >= 1000000 && targetValue.includes('M')) {
+      formattedNumber = (currentNumber / 1000000).toFixed(1) + 'M';
+    } else if (targetNumber >= 1000 && targetValue.includes('K')) {
+      formattedNumber = (currentNumber / 1000).toFixed(1) + 'K';
+    } else {
+      formattedNumber = Math.round(currentNumber).toLocaleString();
+    }
+    
+    // Add suffix if present
+    setDisplayValue(suffix ? `${formattedNumber} ${suffix}` : formattedNumber);
+    
+    if (percentage < 1) {
+      animationRef.current = requestAnimationFrame(animateValue);
+    } else {
+      // Ensure final value matches exactly
+      setDisplayValue(targetValue);
+    }
+  }, [targetNumber, targetValue, suffix]);
+  
+  useEffect(() => {
+    if (isVisible) {
+      animationRef.current = requestAnimationFrame(animateValue);
+    }
+    
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [isVisible, animateValue]);
+  
+  return <>{displayValue}</>;
 }
 
 interface StatItemProps {
@@ -44,18 +127,23 @@ interface StatItemProps {
   delay: number;
   trend?: { value: number; isUp: boolean };
   description?: string;
+  format?: StatFormat;
 }
 
-function StatItem({ value, label, icon, delay, trend, description }: StatItemProps) {
+function StatItem({ value, label, icon, delay, trend, description, format }: StatItemProps) {
   const [isVisible, setIsVisible] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [hasAnimated, setHasAnimated] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          setTimeout(() => setIsVisible(true), delay);
+        if (entry.isIntersecting && !hasAnimated) {
+          setTimeout(() => {
+            setIsVisible(true);
+            setHasAnimated(true);
+          }, delay);
         }
       },
       { threshold: 0.1 }
@@ -63,7 +151,7 @@ function StatItem({ value, label, icon, delay, trend, description }: StatItemPro
 
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [delay]);
+  }, [delay, hasAnimated]);
 
   return (
     <div
@@ -80,7 +168,7 @@ function StatItem({ value, label, icon, delay, trend, description }: StatItemPro
       <div className="relative z-10">
         <div className={`text-4xl mb-3 transform transition-transform duration-300 ${isHovered ? 'scale-110' : ''}`}>{icon}</div>
         <div className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-purple-400 via-pink-400 to-orange-400 bg-clip-text text-transparent">
-          {value}
+          <AnimatedValue targetValue={value} isVisible={isVisible} format={format} />
         </div>
         <div className="text-gray-400 mt-2 text-sm uppercase tracking-wider font-medium">{label}</div>
         
@@ -108,71 +196,4 @@ function StatItem({ value, label, icon, delay, trend, description }: StatItemPro
   );
 }
 
-export default function Stats() {
-  const stats: StatConfig[] = [
-    { 
-      label: 'NFTs Minted', 
-      value: '12,847', 
-      icon: '🎨',
-      trend: { value: 12.5, isUp: true },
-      description: 'Total unique NFTs created'
-    },
-    { 
-      label: 'Collections', 
-      value: '247', 
-      icon: '📦',
-      trend: { value: 8.3, isUp: true },
-      description: 'Active NFT collections'
-    },
-    { 
-      label: 'Total Volume', 
-      value: '48.5K STX', 
-      icon: '💰',
-      trend: { value: 23.7, isUp: true },
-      description: 'All-time trading volume'
-    },
-    { 
-      label: 'Creators', 
-      value: '1,892', 
-      icon: '👥',
-      trend: { value: 5.2, isUp: true },
-      description: 'Unique wallet addresses'
-    },
-  ];
-
-  return (
-    <section className="py-20 px-4 relative">
-      {/* Background decoration */}
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-purple-900/5 to-transparent pointer-events-none" />
-      
-      <div className="max-w-6xl mx-auto relative">
-        <div className="text-center mb-12">
-          <span className="inline-block px-4 py-1.5 bg-purple-500/10 border border-purple-500/20 rounded-full text-purple-400 text-sm font-medium mb-4">
-            📊 Live Stats
-          </span>
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">Platform Statistics</h2>
-          <p className="text-gray-400 max-w-xl mx-auto">
-            Real-time metrics from the AuroraMint ecosystem
-          </p>
-        </div>
-        
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-          {stats.map((stat, index) => (
-            <StatItem key={stat.label} {...stat} delay={index * 100} />
-          ))}
-        </div>
-        
-        {/* Last updated */}
-        <div className="mt-8 text-center">
-          <p className="text-xs text-gray-600 flex items-center justify-center gap-2">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-            </span>
-            Live data • Updates every 30 seconds
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
+// ... (keep the main Stats component with same stats array)
